@@ -15,8 +15,8 @@ repository.
    payload, expiry, token), including tampered, expired, and malformed negatives.
 3. **Wire names** — the `X-Agent-Id` / `agent_id` / `NOT_JOINED` constants agree
    across language packages.
-4. **Identity endpoint** — [P-16](/spec/account-linking#p-16) verification for
-   providers without an id_token: recorded token and identity-endpoint answers,
+4. **Identity endpoint** — [P-16](/spec/account-linking#p-16) verification
+   through a provider's identity endpoint: recorded token and identity-endpoint answers,
    and the identity each must yield (or none), including which attributes are
    kept.
 

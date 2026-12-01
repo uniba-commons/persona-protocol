@@ -1,5 +1,6 @@
-// The identity-endpoint verifier (docs/spec P-16): for providers that speak
-// OAuth 2.0 but issue no OpenID Connect id_token. A confidential client
+// The identity-endpoint verifier (docs/spec P-16): for providers that issue no
+// OpenID Connect id_token, or whose id_token subject is not the stable account
+// identifier. A confidential client
 // exchanges the code at the token endpoint, presents the access token to the
 // provider's identity endpoint, and takes the subject from the stable account
 // identifier in the answer. Both calls go over TLS; the access token never

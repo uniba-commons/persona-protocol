@@ -166,7 +166,9 @@ describe('conformance: identity-endpoint verifier', () => {
     it(v.name, async () => {
       let tokenBody: URLSearchParams | null = null;
       let identityHeaders: Headers | null = null;
-      const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const urls: string[] = [];
+      const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        urls.push(input.toString());
         if (init?.method === 'POST') {
           tokenBody = new URLSearchParams(init.body as string);
           return Response.json(v.token_response.body, { status: v.token_response.status });
@@ -183,6 +185,8 @@ describe('conformance: identity-endpoint verifier', () => {
         fetch: fetchImpl,
       });
       expect(await provider.verify({ code: vectors.code })).toEqual(v.expect);
+      const endpoints = vectors.endpoints[v.preset];
+      expect(urls).toEqual(v.identity_response ? [endpoints.token, endpoints.identity] : [endpoints.token]);
 
       if (v.expect_token_request) {
         for (const [k, want] of Object.entries(v.expect_token_request)) expect(tokenBody!.get(k), k).toBe(want);

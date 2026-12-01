@@ -54,15 +54,14 @@ confirm round-trip but **MUST** expire and **MUST** be discarded on success. Bot
 
 The verifier is replaceable behind one contract
 (`verify(params) -> Identity | nil`) (**MUST**). A production verifier performs
-the code exchange and establishes the subject in one of two ways, chosen by what
-the provider issues:
+the code exchange and establishes the subject in one of two ways:
 
 - **ID token** — for a provider that issues an OpenID Connect id_token: validate
   it against the provider's published keys — issuer, audience, expiry, nonce,
   subject, plus any deployment-specific claims (e.g. a hosted-domain
   restriction).
-- **Identity endpoint** — for a provider that speaks OAuth 2.0 without an
-  id_token: the verifier **MUST** be a confidential client, **MUST** exchange the
+- **Identity endpoint** — for a provider that issues no id_token, or whose
+  id_token subject is not its stable identifier for the account: the verifier **MUST** be a confidential client, **MUST** exchange the
   code at the token endpoint and present the resulting access token to the
   provider's identity endpoint, both over TLS, and treats a non-success answer
   at either step as a failed verification. The access token **MUST NOT** be

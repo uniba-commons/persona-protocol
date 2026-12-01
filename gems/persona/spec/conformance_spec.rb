@@ -146,20 +146,23 @@ describe 'conformance: identity-endpoint verifier' do
   # Answers the token endpoint (post_form) and the identity endpoint (get) with
   # the recorded responses; NetHttpClient's contract is body on 2xx, nil else.
   class RecordedHttp
-    attr_reader :token_form, :identity_headers
+    attr_reader :token_form, :identity_headers, :urls
 
     def initialize(vector)
       @vector = vector
+      @urls = []
     end
 
-    def post_form(_url, params)
+    def post_form(url, params)
+      @urls << url
       @token_form = params
       answer(@vector[:token_response])
     end
 
-    def get(_url, headers = {})
+    def get(url, headers = {})
       raise 'identity endpoint must not be reached' if @vector[:identity_response].nil?
 
+      @urls << url
       @identity_headers = headers
       answer(@vector[:identity_response])
     end
@@ -193,6 +196,10 @@ describe 'conformance: identity-endpoint verifier' do
         expected = { attributes: nil }.merge(vector[:expect])
         expect(identity.to_h).to eq expected
       end
+
+      endpoints = fixture[:endpoints][vector[:preset].to_sym]
+      want_urls = vector[:identity_response] ? [endpoints[:token], endpoints[:identity]] : [endpoints[:token]]
+      expect(http.urls).to eq want_urls
 
       (vector[:expect_token_request] || {}).each do |key, want|
         expect(http.token_form[key]).to eq want
