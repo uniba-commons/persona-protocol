@@ -113,6 +113,9 @@ module Persona
           identity_endpoint: 'https://discord.com/api/users/@me',
           client_id: client_id, client_secret: client_secret, redirect_uri: redirect_uri,
           scope: 'identify', pkce: false, http: http,
+          # Show the consent screen every time, so a link is never completed
+          # silently by a round-trip someone else started.
+          authorize_params: { prompt: 'consent' },
         )
       end
 

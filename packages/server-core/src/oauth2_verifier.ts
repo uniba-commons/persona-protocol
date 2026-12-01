@@ -178,7 +178,7 @@ export const githubProvider = (config: ClientConfig & { userAgent?: string }): O
   });
 
 // Discord. Subject: the user id (snowflake), kept as the string Discord sends.
-// `identify` yields the id without email or guilds.
+// `identify` yields the id without email or guilds. Discord takes no PKCE.
 export const discordProvider = (config: ClientConfig): OidcProvider =>
   createOAuth2VerifierProvider({
     name: 'discord',
@@ -190,6 +190,9 @@ export const discordProvider = (config: ClientConfig): OidcProvider =>
     redirectUri: config.redirectUri,
     scope: 'identify',
     pkce: false,
+    // Show the consent screen every time, so a link is never completed
+    // silently by a round-trip someone else started.
+    authorizeParams: { prompt: 'consent' },
     fetch: config.fetch,
   });
 

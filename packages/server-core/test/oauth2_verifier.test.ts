@@ -25,6 +25,7 @@ describe('identity-endpoint verifier — authorize', () => {
     const { url, stash } = await discordProvider(client).authorize('st-1');
     const u = new URL(url);
     expect(u.searchParams.get('scope')).toBe('identify');
+    expect(u.searchParams.get('prompt')).toBe('consent');
     expect(u.searchParams.has('code_challenge')).toBe(false);
     expect(stash).toBeUndefined();
   });

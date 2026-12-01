@@ -20,7 +20,7 @@ describe Persona::Oidc::OAuth2Verifier do
 
   it 'discord asks only for identify and sends no PKCE' do
     start = described_class.discord(**client).authorize('st-1')
-    expect(query(start.url)['scope']).to eq 'identify'
+    expect(query(start.url)).to include('scope' => 'identify', 'prompt' => 'consent')
     expect(query(start.url)).not_to have_key 'code_challenge'
     expect(start.stash).to be_nil
   end
