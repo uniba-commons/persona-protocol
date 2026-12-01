@@ -1,6 +1,6 @@
 {
   "name": "@uniba-commons/persona-conformance",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publishConfig": {
     "access": "public"
   },
@@ -15,6 +15,7 @@
     "./wire-names.json": "./wire-names.json",
     "./session-cookie.json": "./session-cookie.json",
     "./claim-code.json": "./claim-code.json",
-    "./claim-decision.json": "./claim-decision.json"
+    "./claim-decision.json": "./claim-decision.json",
+    "./identity-endpoint.json": "./identity-endpoint.json"
   }
 }

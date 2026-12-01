@@ -47,12 +47,12 @@ module Persona
         take(PENDING_PREFIX + state)
       end
 
-      def put_result(link_token, provider:, subject:, agent_uid:)
-        write(
-          RESULT_PREFIX + link_token,
-          { provider: provider, subject: subject, agent_uid: agent_uid },
-          RESULT_TTL,
-        )
+      # attributes: what the provider stated about the account (P-16), handed
+      # to the application once the link settles; never the access token.
+      def put_result(link_token, provider:, subject:, agent_uid:, attributes: nil)
+        data = { provider: provider, subject: subject, agent_uid: agent_uid }
+        data[:attributes] = attributes unless attributes.nil?
+        write(RESULT_PREFIX + link_token, data, RESULT_TTL)
       end
 
       # Non-destructive: the merge-preview first call must leave the token

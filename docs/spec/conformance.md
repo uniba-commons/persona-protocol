@@ -5,7 +5,7 @@ The same vectors run against every language implementation, so a Ruby backend an
 a TypeScript backend cannot drift. Fixtures live under `conformance/` in the
 repository.
 
-## The three suites
+## The suites
 
 1. **Claim decision table** — the six rows of [Claims](/spec/claims), plus
    [P-12](/spec/claims#p-12) holder re-resolution. Encoded as
@@ -15,6 +15,10 @@ repository.
    payload, expiry, token), including tampered, expired, and malformed negatives.
 3. **Wire names** — the `X-Agent-Id` / `agent_id` / `NOT_JOINED` constants agree
    across language packages.
+4. **Identity endpoint** — [P-16](/spec/account-linking#p-16) verification
+   through a provider's identity endpoint: recorded token and identity-endpoint answers,
+   and the identity each must yield (or none), including which attributes are
+   kept.
 
 ## Running them
 

@@ -45,5 +45,5 @@ so a claim in a test maps to a line in the spec.
    **[Conformance](/spec/conformance)** — the fine print.
 
 The single most load-bearing page is **[Claims](/spec/claims)**: one uniform
-decision table that governs recovery codes, migration keys, and OIDC linking
+decision table that governs recovery codes, migration keys, and account linking
 alike, in six rows.
