@@ -45,6 +45,7 @@ export const handleOidcCallback = async (opts: {
   await opts.linkStore.putResult(linkToken, {
     provider: identity.provider,
     subject: identity.subject,
+    ...(identity.attributes === undefined ? {} : { attributes: identity.attributes }),
     binding: pending.binding,
   });
   return { linkToken, binding: pending.binding };
@@ -67,7 +68,7 @@ export const completeAccountLink = async <User extends { id: unknown }>(opts: {
   agentUid: string;
   confirmMerge?: boolean;
   expectedBinding?: string;
-}): Promise<AccountLinkResult<User> | null> => {
+}): Promise<(AccountLinkResult<User> & { attributes?: Record<string, unknown> }) | null> => {
   const result = await opts.linkStore.peekResult(opts.linkToken);
   if (!result) return null;
   if (result.binding != null && result.binding !== opts.expectedBinding) return null;
@@ -82,6 +83,9 @@ export const completeAccountLink = async <User extends { id: unknown }>(opts: {
 
   // Keep the token alive across the preview → confirm round-trip; drop it once
   // the operation has settled (a bind, an adopt, or a confirmed merge).
-  if (!outcome.mergePreview) await opts.linkStore.dropResult(opts.linkToken);
-  return outcome;
+  // The provider's attributes reach the application only once the binding has
+  // settled, so it can keep them against the persona that now holds it.
+  if (outcome.mergePreview) return outcome;
+  await opts.linkStore.dropResult(opts.linkToken);
+  return result.attributes === undefined ? outcome : { ...outcome, attributes: result.attributes };
 };

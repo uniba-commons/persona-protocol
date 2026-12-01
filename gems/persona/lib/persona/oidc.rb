@@ -20,10 +20,12 @@ module Persona
   # Persona::Oidc::Verifier is the production implementation (code exchange +
   # JWKS validation); StubProvider is the local stand-in.
   module Oidc
-    # The verified outcome of an OIDC round-trip: which provider vouched for
-    # the browser, and the stable subject the token was issued for. This
-    # pair becomes an account binding.
-    Identity = Struct.new(:provider, :subject, keyword_init: true)
+    # The verified outcome of an account-linking round-trip: which provider
+    # vouched for the browser, and the provider's stable identifier for the
+    # account. This pair becomes an account binding. `attributes` are facts the
+    # provider stated about the account during the round-trip (P-16): not part
+    # of the binding's key, and true only as of the link.
+    Identity = Struct.new(:provider, :subject, :attributes, keyword_init: true)
 
     # What #authorize returns: where to send the browser, and the per-flow
     # secrets to stash with the state and hand back to #verify on the

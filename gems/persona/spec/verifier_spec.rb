@@ -26,7 +26,7 @@ describe Persona::Oidc::Verifier do
       @jwks_gets = 0
     end
 
-    def get(url)
+    def get(url, _headers = {})
       if url.end_with?('/.well-known/openid-configuration')
         { issuer: ISSUER, authorization_endpoint: "#{ISSUER}/authorize",
           token_endpoint: "#{ISSUER}/token", jwks_uri: "#{ISSUER}/jwks" }.to_json
@@ -164,21 +164,50 @@ describe Persona::Oidc::Verifier do
     end
   end
 
-  describe '.uniba_auth preset' do
-    it 'names itself uniba-auth, sends hd=uniba.jp, and enforces the email domain' do
-      rsa, jwk = make_key('key-1')
-      claims = base_claims(email: 'a@uniba.jp', email_verified: true)
-      http = FakeHttp.new(jwks: { keys: [jwk] }, id_token: sign(rsa, 'key-1', claims))
-      verifier = described_class.uniba_auth(issuer: ISSUER, client_id: CLIENT_ID,
-                                            redirect_uri: REDIRECT, http: http, now: -> { NOW })
-      expect(verifier.name).to eq 'uniba-auth'
+  describe '.slack preset' do
+    SLACK = 'https://slack.com'.freeze
 
-      params = URI.decode_www_form(URI(verifier.authorize('s').url).query).to_h
-      expect(params['hd']).to eq 'uniba.jp'
+    class SlackHttp
+      def initialize(jwk, id_token)
+        @jwk = jwk
+        @id_token = id_token
+      end
 
+      def get(url, _headers = {})
+        if url == "#{SLACK}/.well-known/openid-configuration"
+          { issuer: SLACK, authorization_endpoint: "#{SLACK}/openid/connect/authorize",
+            token_endpoint: "#{SLACK}/api/openid.connect.token", jwks_uri: "#{SLACK}/openid/connect/keys" }.to_json
+        elsif url.end_with?('/keys')
+          { keys: [@jwk] }.to_json
+        end
+      end
+
+      def post_form(_url, _params)
+        { id_token: @id_token }.to_json
+      end
+    end
+
+    def slack_claims(over = {})
+      { iss: SLACK, aud: CLIENT_ID, sub: 'U123', exp: NOW + 300, iat: NOW, nonce: 'n-1',
+        'https://slack.com/user_id' => 'U123', 'https://slack.com/team_id' => 'T9' }.merge(over)
+    end
+
+    def slack_verifier(claims)
+      rsa, jwk = make_key('k')
+      http = SlackHttp.new(jwk, sign(rsa, 'k', claims))
+      described_class.slack(client_id: CLIENT_ID, client_secret: 's', redirect_uri: REDIRECT, http: http, now: -> { NOW })
+    end
+
+    it 'takes the subject as <team_id>/<user_id>' do
+      verifier = slack_verifier(slack_claims)
+      expect(verifier.name).to eq 'slack'
       identity = verifier.verify({ code: 'c' }, { nonce: 'n-1' })
-      expect(identity.provider).to eq 'uniba-auth'
-      expect(identity.subject).to eq 'person-1'
+      expect(identity.to_h).to eq(provider: 'slack', subject: 'T9/U123', attributes: nil)
+    end
+
+    it 'rejects a token without the team claim' do
+      claims = slack_claims.reject { |k, _| k == 'https://slack.com/team_id' }
+      expect(slack_verifier(claims).verify({ code: 'c' }, { nonce: 'n-1' })).to be_nil
     end
   end
 end

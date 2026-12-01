@@ -20,7 +20,7 @@ export interface KVStore {
 // `stash` carries the provider's per-flow secrets (PKCE code_verifier, nonce)
 // from authorize to the callback's verify.
 export type PendingData = { provider: string; binding?: string; stash?: Record<string, string> };
-export type ResultData = { provider: string; subject: string; binding?: string };
+export type ResultData = { provider: string; subject: string; attributes?: Record<string, unknown>; binding?: string };
 
 export interface LinkStore {
   generateToken(): string;

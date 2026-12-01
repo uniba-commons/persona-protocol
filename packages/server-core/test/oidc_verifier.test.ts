@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createOidcVerifierProvider, unibaAuthProvider } from '../src/index.js';
+import { createOidcVerifierProvider, slackProvider } from '../src/index.js';
 
 // Contract tests for the production OIDC verifier, run entirely offline: a
 // locally generated RS256 keypair signs id_tokens, and a fake fetch stands in
@@ -229,20 +229,34 @@ describe('OIDC verifier — verify', () => {
   });
 });
 
-describe('unibaAuthProvider preset', () => {
-  it('names itself uniba-auth, sends hd=uniba.jp, and enforces the email domain', async () => {
-    const key = await makeKey('key-1');
-    const idToken = await signIdToken(key, baseClaims({ nonce: 'n-1', email: 'a@uniba.jp', email_verified: true }));
-    const idp = fakeIdp({ jwksKeys: [key.jwk], idToken });
-    const provider = unibaAuthProvider({
-      issuer: ISSUER, clientId: CLIENT_ID, redirectUri: REDIRECT, fetch: idp.fetchImpl, now: () => NOW,
-    });
-    expect(provider.name).toBe('uniba-auth');
+describe('slackProvider preset', () => {
+  const SLACK = 'https://slack.com';
+  const slackClaims = (over: Record<string, unknown> = {}) => ({
+    iss: SLACK, aud: CLIENT_ID, sub: 'U123', exp: nowSec + 300, iat: nowSec, nonce: 'n-1',
+    'https://slack.com/user_id': 'U123', 'https://slack.com/team_id': 'T9', ...over,
+  });
+  const slackFetch = (key: Key, idToken: string) =>
+    (async (input: RequestInfo | URL): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === `${SLACK}/.well-known/openid-configuration`) {
+        return Response.json({ issuer: SLACK, authorization_endpoint: `${SLACK}/openid/connect/authorize`, token_endpoint: `${SLACK}/api/openid.connect.token`, jwks_uri: `${SLACK}/openid/connect/keys` });
+      }
+      if (url.endsWith('/keys')) return Response.json({ keys: [key.jwk] });
+      if (url.endsWith('openid.connect.token')) return Response.json({ id_token: idToken });
+      throw new Error(`unexpected fetch: ${url}`);
+    }) as typeof fetch;
 
-    const { url } = await provider.authorize('s');
-    expect(new URL(url).searchParams.get('hd')).toBe('uniba.jp');
+  it('takes the subject as <team_id>/<user_id>', async () => {
+    const key = await makeKey('k');
+    const provider = slackProvider({ clientId: CLIENT_ID, clientSecret: 's', redirectUri: REDIRECT, fetch: slackFetch(key, await signIdToken(key, slackClaims())), now: () => NOW });
+    expect(provider.name).toBe('slack');
+    expect(await provider.verify({ code: 'c' }, { nonce: 'n-1' })).toEqual({ provider: 'slack', subject: 'T9/U123' });
+  });
 
-    const identity = await provider.verify({ code: 'c' }, { nonce: 'n-1' });
-    expect(identity).toEqual({ provider: 'uniba-auth', subject: 'person-1' });
+  it('rejects a token without the team claim', async () => {
+    const key = await makeKey('k');
+    const idToken = await signIdToken(key, slackClaims({ 'https://slack.com/team_id': undefined }));
+    const provider = slackProvider({ clientId: CLIENT_ID, clientSecret: 's', redirectUri: REDIRECT, fetch: slackFetch(key, idToken), now: () => NOW });
+    expect(await provider.verify({ code: 'c' }, { nonce: 'n-1' })).toBeNull();
   });
 });

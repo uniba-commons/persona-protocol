@@ -139,3 +139,68 @@ describe 'conformance: claim decision table' do
     end
   end
 end
+
+describe 'conformance: identity-endpoint verifier' do
+  fixture = conformance_fixture('identity-endpoint.json')
+
+  # Answers the token endpoint (post_form) and the identity endpoint (get) with
+  # the recorded responses; NetHttpClient's contract is body on 2xx, nil else.
+  class RecordedHttp
+    attr_reader :token_form, :identity_headers
+
+    def initialize(vector)
+      @vector = vector
+    end
+
+    def post_form(_url, params)
+      @token_form = params
+      answer(@vector[:token_response])
+    end
+
+    def get(_url, headers = {})
+      raise 'identity endpoint must not be reached' if @vector[:identity_response].nil?
+
+      @identity_headers = headers
+      answer(@vector[:identity_response])
+    end
+
+    private
+
+    def answer(response)
+      (200..299).cover?(response[:status]) ? JSON.generate(response[:body]) : nil
+    end
+  end
+
+  presets = {
+    'github' => Persona::Oidc::OAuth2Verifier.method(:github),
+    'discord' => Persona::Oidc::OAuth2Verifier.method(:discord),
+    'uniba-auth' => Persona::Oidc::OAuth2Verifier.method(:uniba_auth),
+  }
+
+  fixture[:cases].each do |vector|
+    it vector[:name] do
+      http = RecordedHttp.new(vector)
+      client = fixture[:client]
+      verifier = presets.fetch(vector[:preset]).call(
+        client_id: client[:client_id], client_secret: client[:client_secret],
+        redirect_uri: client[:redirect_uri], http: http,
+      )
+      identity = verifier.verify({ code: fixture[:code] })
+
+      if vector[:expect].nil?
+        expect(identity).to be_nil
+      else
+        expected = { attributes: nil }.merge(vector[:expect])
+        expect(identity.to_h).to eq expected
+      end
+
+      (vector[:expect_token_request] || {}).each do |key, want|
+        expect(http.token_form[key]).to eq want
+      end
+      if (want = vector[:expect_identity_request])
+        expect(http.identity_headers['Authorization']).to eq want[:authorization]
+        expect(http.identity_headers['User-Agent']).to be_truthy if want[:has_user_agent]
+      end
+    end
+  end
+end

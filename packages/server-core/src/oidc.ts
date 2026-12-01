@@ -3,10 +3,12 @@
 // a new provider by registering it, not by reimplementing the flow. Mirrors the
 // Ruby gem's Persona::Oidc (gems/persona/lib/persona/oidc.rb).
 
-// The verified outcome of an OIDC round-trip: which provider vouched for the
-// browser, and the stable subject the token was issued for. This pair becomes
-// an account binding.
-export type Identity = { provider: string; subject: string };
+// The verified outcome of an account-linking round-trip: which provider
+// vouched for the browser, and the provider's stable identifier for the
+// account. This pair becomes an account binding. `attributes` are facts the
+// provider stated about the account during the round-trip (P-16): not part of
+// the binding's key, and true only as of the link.
+export type Identity = { provider: string; subject: string; attributes?: Record<string, unknown> };
 
 // The authorize URL plus any per-flow secrets (PKCE code_verifier, nonce) that
 // must be stashed with the state and handed back to verify() on the callback.
