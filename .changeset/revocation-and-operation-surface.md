@@ -1,6 +1,7 @@
 ---
 '@uniba-commons/persona-core': minor
 '@uniba-commons/persona-server-core': minor
+'@uniba-commons/persona-conformance': minor
 ---
 
 Name the account-link operation surface and add revocation.
