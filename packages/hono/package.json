@@ -20,7 +20,7 @@
     "src"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "rm -rf dist && tsc -p tsconfig.json"
   },
   "dependencies": {
     "@uniba-commons/persona-server-core": "^0.2.0"
