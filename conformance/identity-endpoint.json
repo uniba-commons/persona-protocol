@@ -1,0 +1,302 @@
+{
+  "description": "Identity-endpoint verifier (P-16). Each case configures a preset with client_id, client_secret and redirect_uri below, answers the token endpoint and the identity endpoint with the recorded responses, calls verify({code}) and compares the returned identity exactly (null = failed verification). A null identity_response means the identity endpoint must not be reached. `endpoints` gives, per preset, the URLs the token exchange and the identity request must go to.",
+  "client": {
+    "client_id": "client-1",
+    "client_secret": "secret-1",
+    "redirect_uri": "https://app.example.test/link/callback"
+  },
+  "code": "code-1",
+  "endpoints": {
+    "github": {
+      "token": "https://github.com/login/oauth/access_token",
+      "identity": "https://api.github.com/user"
+    },
+    "discord": {
+      "token": "https://discord.com/api/oauth2/token",
+      "identity": "https://discord.com/api/users/@me"
+    },
+    "uniba-auth": {
+      "token": "https://id.uniba.jp/v1/oauth2/token",
+      "identity": "https://auth.uniba.jp/api/v0/me"
+    }
+  },
+  "cases": [
+    {
+      "name": "github: numeric id becomes a string subject; login is ignored",
+      "preset": "github",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-1",
+          "token_type": "bearer"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": 583231,
+          "login": "octocat",
+          "email": "octocat@example.test"
+        }
+      },
+      "expect": {
+        "provider": "github",
+        "subject": "583231"
+      },
+      "expect_token_request": {
+        "code": "code-1",
+        "client_id": "client-1",
+        "client_secret": "secret-1",
+        "redirect_uri": "https://app.example.test/link/callback",
+        "grant_type": "authorization_code"
+      },
+      "expect_identity_request": {
+        "authorization": "Bearer at-1",
+        "has_user_agent": true
+      }
+    },
+    {
+      "name": "github: an error body with status 200 is a failed exchange",
+      "preset": "github",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "error": "bad_verification_code"
+        }
+      },
+      "identity_response": null,
+      "expect": null
+    },
+    {
+      "name": "github: identity endpoint refuses",
+      "preset": "github",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-1"
+        }
+      },
+      "identity_response": {
+        "status": 401,
+        "body": {
+          "message": "Bad credentials"
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "github: a non-integer id is not a stable identifier",
+      "preset": "github",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-1"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": 1.5,
+          "login": "octocat"
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "github: no id",
+      "preset": "github",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-1"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "login": "octocat"
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "discord: the snowflake stays the string Discord sends",
+      "preset": "discord",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-2",
+          "token_type": "Bearer"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": "80351110224678912",
+          "username": "nelly",
+          "global_name": "Nelly"
+        }
+      },
+      "expect": {
+        "provider": "discord",
+        "subject": "80351110224678912"
+      },
+      "expect_identity_request": {
+        "authorization": "Bearer at-2"
+      }
+    },
+    {
+      "name": "discord: token endpoint refuses",
+      "preset": "discord",
+      "token_response": {
+        "status": 400,
+        "body": {
+          "error": "invalid_grant"
+        }
+      },
+      "identity_response": null,
+      "expect": null
+    },
+    {
+      "name": "discord: empty id",
+      "preset": "discord",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-2"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": ""
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "uniba-auth: member id is the subject; only team ids are kept",
+      "preset": "uniba-auth",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-3",
+          "id_token": "ignored",
+          "token_type": "Bearer"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": "mem_A1",
+          "email": "a@example.test",
+          "name": "A",
+          "slack": {
+            "team_id": "T1",
+            "user_id": "U1"
+          },
+          "teams": [
+            {
+              "id": "team_x",
+              "name": "X"
+            },
+            {
+              "id": "team_y",
+              "name": "Y"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "provider": "uniba-auth",
+        "subject": "mem_A1",
+        "attributes": {
+          "teams": [
+            "team_x",
+            "team_y"
+          ]
+        }
+      },
+      "expect_identity_request": {
+        "authorization": "Bearer at-3"
+      }
+    },
+    {
+      "name": "uniba-auth: no teams is an empty list",
+      "preset": "uniba-auth",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-3"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": "mem_A1",
+          "teams": []
+        }
+      },
+      "expect": {
+        "provider": "uniba-auth",
+        "subject": "mem_A1",
+        "attributes": {
+          "teams": []
+        }
+      }
+    },
+    {
+      "name": "uniba-auth: a member without a member id",
+      "preset": "uniba-auth",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-3"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": null,
+          "teams": []
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "uniba-auth: an id that is not a member id",
+      "preset": "uniba-auth",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-3"
+        }
+      },
+      "identity_response": {
+        "status": 200,
+        "body": {
+          "id": "member-123",
+          "teams": []
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "uniba-auth: /me fails, nothing is bound",
+      "preset": "uniba-auth",
+      "token_response": {
+        "status": 200,
+        "body": {
+          "access_token": "at-3"
+        }
+      },
+      "identity_response": {
+        "status": 503,
+        "body": {
+          "error": "unavailable"
+        }
+      },
+      "expect": null
+    }
+  ]
+}

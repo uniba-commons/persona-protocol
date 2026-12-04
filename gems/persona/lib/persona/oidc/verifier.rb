@@ -12,9 +12,11 @@ module Persona
     # the token exchange. Injectable — tests pass a fake responding to the same
     # #get / #post_form contract. Returns the response body on 2xx, nil otherwise.
     class NetHttpClient
-      def get(url)
+      def get(url, headers = {})
         uri = URI(url)
-        request(uri, Net::HTTP::Get.new(uri))
+        req = Net::HTTP::Get.new(uri)
+        headers.each { |k, v| req[k] = v }
+        request(uri, req)
       end
 
       def post_form(url, params)
@@ -36,7 +38,8 @@ module Persona
     # Production OIDC verifier provider (docs/spec §7, P-16): the
     # authorization-code + PKCE flow, OIDC discovery, code exchange, and
     # id_token validation against the IdP's published JWKS. Mirrors the
-    # TypeScript createOidcVerifierProvider.
+    # TypeScript createOidcVerifierProvider. Providers without an id_token use
+    # OAuth2Verifier (the identity-endpoint verifier).
     #
     # Signature verification uses the jwt gem's OpenSSL backend and covers
     # RS256 and ES256. EdDSA (Ed25519) is intentionally not enabled here — it
@@ -55,6 +58,7 @@ module Persona
         client_secret: nil, scope: 'openid email',
         authorization_endpoint: nil, token_endpoint: nil, jwks_uri: nil,
         authorize_params: {}, require_hosted_domain: nil, allowed_email_domain: nil,
+        read_claims: nil,
         http: NetHttpClient.new, now: -> { Time.now.to_i }, clock_tolerance: 60
       )
         @name = name
@@ -68,6 +72,7 @@ module Persona
         @authorize_params = authorize_params
         @require_hosted_domain = require_hosted_domain
         @allowed_email_domain = allowed_email_domain
+        @read_claims = read_claims
         @http = http
         @now = now
         @clock_tolerance = clock_tolerance
@@ -75,18 +80,22 @@ module Persona
         @jwks = nil
       end
 
-      # Preset for uniba/auth (github.com/uniba/auth): the uniba.jp shared OIDC
-      # AS. Fills in the name, scope, and hd=uniba.jp upstream constraint; the
-      # issuer and client credentials stay per-deployment. auth is not yet
-      # published, so the token-claim domain check defaults to the email domain
-      # (provisional). Pass allowed_email_domain: nil to disable it.
-      def self.uniba_auth(issuer:, client_id:, redirect_uri:, client_secret: nil,
-                          allowed_email_domain: 'uniba.jp',
-                          http: NetHttpClient.new, now: -> { Time.now.to_i })
+      # Slack ("Sign in with Slack", OpenID Connect). A Slack user id is only
+      # unique within its workspace, so the subject is `<team_id>/<user_id>`
+      # from Slack's namespaced claims.
+      READ_SLACK_CLAIMS = lambda do |claims|
+        team = claims['https://slack.com/team_id']
+        user = claims['https://slack.com/user_id'] || claims['sub']
+        next nil unless team.is_a?(String) && !team.empty? && user.is_a?(String) && !user.empty?
+
+        { subject: "#{team}/#{user}" }
+      end
+
+      def self.slack(client_id:, client_secret:, redirect_uri:, http: NetHttpClient.new,
+                     now: -> { Time.now.to_i })
         new(
-          name: 'uniba-auth', issuer: issuer, client_id: client_id, redirect_uri: redirect_uri,
-          client_secret: client_secret, scope: 'openid email',
-          authorize_params: { hd: 'uniba.jp' }, allowed_email_domain: allowed_email_domain,
+          name: 'slack', issuer: 'https://slack.com', client_id: client_id, redirect_uri: redirect_uri,
+          client_secret: client_secret, scope: 'openid', read_claims: READ_SLACK_CLAIMS,
           http: http, now: now,
         )
       end
@@ -165,7 +174,10 @@ module Persona
                                                    verify_expiration: false)
         return nil unless valid_claims?(payload, stash)
 
-        Identity.new(provider: @name, subject: payload['sub'])
+        return Identity.new(provider: @name, subject: payload['sub']) if @read_claims.nil?
+
+        read = @read_claims.call(payload)
+        read && Identity.new(provider: @name, subject: read[:subject], attributes: read[:attributes])
       rescue JWT::DecodeError, JWT::JWKError
         nil
       end

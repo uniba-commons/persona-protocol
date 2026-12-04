@@ -13,6 +13,7 @@ import { performAccountLink } from '../src/account_link.js';
 import { normalizeClaimCode, formatClaimCode, digestClaimCode } from '../src/claim_code.js';
 import { createSessionCodec, type SessionPayload } from '../src/session.js';
 import { FakeAccountLinkStore, type FakeUser } from './fake_store.js';
+import { githubProvider, discordProvider, unibaAuthProvider } from '../src/oauth2_verifier.js';
 
 // Shared cross-language vectors (conformance/ at the repository root); see
 // conformance/README.md for the vector formats.
@@ -166,4 +167,49 @@ describe('session codec round-trip (sign side of C-1)', () => {
     const other = createSessionCodec({ secret: 'different-secret' });
     expect(await other.verify(token, { at: 1_000_001 })).toBeNull();
   });
+});
+
+describe('conformance: identity-endpoint verifier', () => {
+  const vectors = fixture('identity-endpoint.json');
+  const presets: Record<string, typeof githubProvider> = {
+    github: githubProvider,
+    discord: discordProvider,
+    'uniba-auth': unibaAuthProvider,
+  };
+
+  for (const v of vectors.cases) {
+    it(v.name, async () => {
+      let tokenBody: URLSearchParams | null = null;
+      let identityHeaders: Headers | null = null;
+      const urls: string[] = [];
+      const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        urls.push(input.toString());
+        if (init?.method === 'POST') {
+          tokenBody = new URLSearchParams(init.body as string);
+          return Response.json(v.token_response.body, { status: v.token_response.status });
+        }
+        if (!v.identity_response) throw new Error('identity endpoint must not be reached');
+        identityHeaders = new Headers(init?.headers);
+        return Response.json(v.identity_response.body, { status: v.identity_response.status });
+      }) as typeof fetch;
+
+      const provider = presets[v.preset]!({
+        clientId: vectors.client.client_id,
+        clientSecret: vectors.client.client_secret,
+        redirectUri: vectors.client.redirect_uri,
+        fetch: fetchImpl,
+      });
+      expect(await provider.verify({ code: vectors.code })).toEqual(v.expect);
+      const endpoints = vectors.endpoints[v.preset];
+      expect(urls).toEqual(v.identity_response ? [endpoints.token, endpoints.identity] : [endpoints.token]);
+
+      if (v.expect_token_request) {
+        for (const [k, want] of Object.entries(v.expect_token_request)) expect(tokenBody!.get(k), k).toBe(want);
+      }
+      if (v.expect_identity_request) {
+        expect(identityHeaders!.get('authorization')).toBe(v.expect_identity_request.authorization);
+        if (v.expect_identity_request.has_user_agent) expect(identityHeaders!.get('user-agent')).toBeTruthy();
+      }
+    });
+  }
 });

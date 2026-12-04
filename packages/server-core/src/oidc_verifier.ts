@@ -2,7 +2,8 @@
 // authorization-code + PKCE flow, code exchange at the token endpoint, and
 // id_token validation against the IdP's published JWKS. Web Crypto + fetch
 // only, so it runs on Node 18+, edge, and workers. Configure it per IdP, or use
-// a preset (see unibaAuthProvider).
+// a preset (see slackProvider). Providers without an id_token use the
+// identity-endpoint verifier (oauth2_verifier.ts).
 
 import type { AuthorizeStart, Identity, OidcProvider } from './oidc.js';
 import { decodeJwt, selectJwk, verifyJwtSignature, type Jwks } from './jwt.js';
@@ -28,6 +29,9 @@ export type OidcVerifierConfig = {
   // Deployment-specific claim checks beyond iss/aud/exp/nonce/sub (P-16).
   requireHostedDomain?: string; // require the `hd` claim to equal this
   allowedEmailDomain?: string; // require email_verified and email @ this domain
+  // Reads the subject from the validated claims when the provider's stable
+  // identifier is not `sub` alone. Defaults to `sub`.
+  readClaims?: (claims: Record<string, unknown>) => { subject: string; attributes?: Record<string, unknown> } | null;
   // Injected for testability and custom runtimes.
   fetch?: typeof fetch;
   now?: () => number; // ms since epoch
@@ -130,7 +134,12 @@ export const createOidcVerifierProvider = (config: OidcVerifierConfig): OidcProv
     }
     if (typeof p.sub !== 'string' || p.sub === '') return null;
 
-    return { provider: config.name, subject: p.sub };
+    if (!config.readClaims) return { provider: config.name, subject: p.sub };
+    const read = config.readClaims(p);
+    if (!read) return null;
+    return read.attributes === undefined
+      ? { provider: config.name, subject: read.subject }
+      : { provider: config.name, subject: read.subject, attributes: read.attributes };
   };
 
   return {
@@ -184,33 +193,33 @@ export const createOidcVerifierProvider = (config: OidcVerifierConfig): OidcProv
   };
 };
 
-// Preset for uniba/auth (github.com/uniba/auth): the uniba.jp shared OIDC AS.
-// Fills in the name, scope, and the hd=uniba.jp upstream constraint; the issuer
-// and client credentials are still per-deployment. auth is not yet published,
-// so `issuer` is required (no default endpoint is assumed) and the token-claim
-// domain check defaults to the email domain — provisional until auth's token
-// spec lands.
-export type UnibaAuthConfig = {
-  issuer: string;
+// Slack ("Sign in with Slack", OpenID Connect). A Slack user id is only unique
+// within its workspace, so the subject is `<team_id>/<user_id>` from Slack's
+// namespaced claims; one person in several workspaces holds several bindings.
+export type SlackConfig = {
   clientId: string;
-  clientSecret?: string;
+  clientSecret: string;
   redirectUri: string;
-  // Override or disable (null) the provisional email-domain claim check.
-  allowedEmailDomain?: string | null;
   fetch?: typeof fetch;
   now?: () => number;
 };
 
-export const unibaAuthProvider = (config: UnibaAuthConfig): OidcProvider =>
+export const readSlackClaims = (claims: Record<string, unknown>): { subject: string } | null => {
+  const team = claims['https://slack.com/team_id'];
+  const user = claims['https://slack.com/user_id'] ?? claims.sub;
+  if (typeof team !== 'string' || team === '' || typeof user !== 'string' || user === '') return null;
+  return { subject: `${team}/${user}` };
+};
+
+export const slackProvider = (config: SlackConfig): OidcProvider =>
   createOidcVerifierProvider({
-    name: 'uniba-auth',
-    issuer: config.issuer,
+    name: 'slack',
+    issuer: 'https://slack.com',
     clientId: config.clientId,
     clientSecret: config.clientSecret,
     redirectUri: config.redirectUri,
-    scope: 'openid email',
-    authorizeParams: { hd: 'uniba.jp' },
-    allowedEmailDomain: config.allowedEmailDomain === null ? undefined : (config.allowedEmailDomain ?? 'uniba.jp'),
+    scope: 'openid',
+    readClaims: readSlackClaims,
     fetch: config.fetch,
     now: config.now,
   });

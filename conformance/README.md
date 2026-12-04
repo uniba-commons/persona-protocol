@@ -52,6 +52,15 @@ Shared test vectors run against every language implementation
   to verify under another until a canonical serialization is frozen (see C-1 in
   the cookie-profile spec).
 
+- `identity-endpoint.json` — the identity-endpoint verifier (P-16), for
+  providers whose stable account id comes from an identity endpoint. Each case configures a preset with the shared
+  `client`, answers the token endpoint and the identity endpoint with the
+  recorded `{status, body}`, calls `verify({code})`, and compares the identity
+  exactly (`null` = failed verification, so a field the vector does not list
+  must not appear). A `null` `identity_response` means the identity endpoint
+  must not be reached. `expect_token_request` / `expect_identity_request`
+  check what was sent.
+
 ## Which vectors bind you
 
 Vectors bind by transport **profile** and capability **level** — you conform
@@ -70,6 +79,10 @@ consumer needs `wire-names.json` and nothing else.
   restore or move a persona across browsers (P-7).
 - `claim-decision.json` binds implementations that graft a persona onto a
   verified account — the §6 account-link decision table.
+- `identity-endpoint.json` binds implementations that ship the named provider
+  presets. Its cases are keyed by preset, so an implementation of the verifier
+  without those presets takes the rules (stable id, failure handling, what is
+  kept) from P-16 rather than from these cases.
 
 ## Use (consumers)
 

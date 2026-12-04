@@ -45,10 +45,22 @@ export {
 } from './oidc.js';
 export {
   createOidcVerifierProvider,
-  unibaAuthProvider,
+  slackProvider,
+  readSlackClaims,
   type OidcVerifierConfig,
-  type UnibaAuthConfig,
+  type SlackConfig,
 } from './oidc_verifier.js';
+export {
+  createOAuth2VerifierProvider,
+  githubProvider,
+  discordProvider,
+  unibaAuthProvider,
+  readUnibaMember,
+  stableId,
+  type OAuth2VerifierConfig,
+  type IdentityReader,
+  type UnibaAuthConfig,
+} from './oauth2_verifier.js';
 export {
   decodeJwt,
   selectJwk,
