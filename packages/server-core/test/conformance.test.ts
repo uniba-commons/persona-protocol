@@ -8,8 +8,10 @@ import {
   ACCOUNT_LINKING_DISABLED_CODE,
   INVALID_ACCOUNT_LINK_CODE,
   BINDING_NOT_FOUND_CODE,
+  BUNDLE_NOT_FOUND_CODE,
 } from '@uniba-commons/persona-core';
 import { performAccountLink } from '../src/account_link.js';
+import { isOnePerson, withdrawBundle, listBundles } from '../src/bundle.js';
 import { normalizeClaimCode, formatClaimCode, digestClaimCode } from '../src/claim_code.js';
 import { createSessionCodec, type SessionPayload } from '../src/session.js';
 import { FakeAccountLinkStore, type FakeUser } from './fake_store.js';
@@ -30,6 +32,7 @@ describe('conformance: wire names', () => {
     expect(ACCOUNT_LINKING_DISABLED_CODE).toBe(vectors.account_linking_disabled_code);
     expect(INVALID_ACCOUNT_LINK_CODE).toBe(vectors.invalid_account_link_code);
     expect(BINDING_NOT_FOUND_CODE).toBe(vectors.binding_not_found_code);
+    expect(BUNDLE_NOT_FOUND_CODE).toBe(vectors.bundle_not_found_code);
   });
 });
 
@@ -104,6 +107,7 @@ describe('conformance: claim decision table', () => {
         currentUser,
         agentUid: given.agent_uid,
         confirmMerge: given.confirm_merge,
+        confirmBundle: given.confirm_bundle,
         store,
       });
 
@@ -139,6 +143,7 @@ describe('conformance: claim decision table', () => {
           .toBe(expected.account_bindings_delta);
       }
       if ('merged' in expected) expect(result.merged, 'merged').toBe(expected.merged);
+      if ('bundled' in expected) expect(result.bundled, 'bundled').toBe(expected.bundled);
       if ('merge_preview' in expected) {
         expect(result.mergePreview !== null, 'merge_preview').toBe(expected.merge_preview);
       }
@@ -150,6 +155,90 @@ describe('conformance: claim decision table', () => {
       }
       if (expected.browser_binding_moved_to_holder) {
         expect(store.userForAgent(given.agent_uid)?.id, 'browser_binding_moved_to_holder').toBe(holder!.id);
+      }
+    });
+  }
+});
+
+describe('conformance: bundles', () => {
+  const table = fixture('bundle.json');
+  const provider = 'example-idp';
+  // The vectors' toy scope: a list of places.
+  const covers = (scope: unknown, context: { place: string }) =>
+    Array.isArray(scope) && scope.includes(context.place);
+
+  for (const kase of table.cases) {
+    it(kase.id, async () => {
+      const store = new FakeAccountLinkStore();
+      const byName = new Map<string, FakeUser>();
+      for (const name of kase.personas) {
+        const user = await store.createGuest(`agent-${name}`);
+        await store.addAccountBinding(user, provider, `subject-${name}`);
+        byName.set(name, user);
+      }
+      const nameOf = (u: FakeUser | null) => [...byName].find(([, v]) => v.id === u?.id)?.[0] ?? null;
+      const snapshot = () => JSON.stringify([store.users, store.agentBindings, store.accountBindings, store.bundles]);
+      const claim = (step: any, extra: object) =>
+        performAccountLink({
+          identity: { provider, subject: `subject-${step.holder}` },
+          currentUser: byName.get(step.acting)!,
+          agentUid: `agent-${step.acting}`,
+          store,
+          ...extra,
+        });
+
+      for (const step of kase.steps) {
+        const label = `${kase.id}: ${step.op}`;
+        if (step.op === 'preview') {
+          const before = snapshot();
+          const r = await claim(step, {});
+          expect(r.mergePreview !== null, label).toBe(step.expect.merge_preview);
+          expect(r.canBundle, label).toBe(step.expect.can_bundle);
+          expect(snapshot() !== before, label).toBe(step.expect.changed);
+        } else if (step.op === 'declare') {
+          const r = await claim(step, { confirmBundle: { scope: step.scope, until: step.until } });
+          if (step.expect) {
+            expect(r.bundled, label).toBe(step.expect.bundled);
+            expect(r.merged, label).toBe(step.expect.merged);
+            expect(nameOf(r.user), label).toBe(step.expect.result_user);
+          }
+        } else if (step.op === 'merge') {
+          const r = await claim(step, { confirmMerge: true });
+          expect(r.merged, label).toBe(true);
+        } else if (step.op === 'resolve') {
+          const one = await isOnePerson({
+            a: byName.get(step.a)!,
+            b: byName.get(step.b)!,
+            context: { place: step.place },
+            covers,
+            now: step.now,
+            store,
+          });
+          expect(one, `${label} ${step.a}~${step.b} @${step.place} t=${step.now}`).toBe(step.expect);
+        } else if (step.op === 'withdraw') {
+          let id: string = step.bundle_id;
+          if (step.bundle_of) {
+            const [x, y] = step.bundle_of;
+            const entries = await listBundles({ currentUser: byName.get(x)!, store });
+            id = entries.find((e) => e.other.id === byName.get(y)!.id)!.id;
+          }
+          const r = await withdrawBundle({ currentUser: byName.get(step.by)!, id, store });
+          expect(r, label).toEqual(step.expect);
+        } else if (step.op === 'list') {
+          const entries = await listBundles({ currentUser: byName.get(step.of)!, store });
+          expect(entries.map((e) => nameOf(e.other)).sort(), label).toEqual(step.expect);
+        } else if (step.op === 'state') {
+          const e = step.expect;
+          if (e.personas) expect(store.users.map((u) => nameOf(u)).sort(), label).toEqual(e.personas);
+          for (const [n, h] of Object.entries(e.subject_holder ?? {})) {
+            expect(nameOf(await store.holderFor(provider, `subject-${n}`)), `${label} holder of ${n}`).toBe(h);
+          }
+          for (const [n, p] of Object.entries(e.agent_resolves ?? {})) {
+            expect(nameOf(store.userForAgent(`agent-${n}`)), `${label} agent-${n}`).toBe(p);
+          }
+        } else {
+          throw new Error(`unknown step ${step.op}`);
+        }
       }
     });
   }

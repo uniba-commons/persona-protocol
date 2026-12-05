@@ -7,6 +7,8 @@
 // host-agnostic. User objects are the host's own; the only requirement is a
 // stable `id`.
 
+import { supportsBundles } from './bundle.js';
+
 export type ClaimIdentity = {
   provider: string;
   subject: string;
@@ -36,9 +38,15 @@ export type AccountLinkResult<User> = {
   // anonymous cases (the credential-echo exception, H-3 / C-3).
   agentUid: string | null;
   merged: boolean;
+  // Row 6a: the acting persona and the holder were bundled (P-28). Nothing
+  // moved; the browser still resolves to the acting persona.
+  bundled: boolean;
   // Present only when confirmation is required, in which case NOTHING was
   // changed (P-6).
   mergePreview: unknown | null;
+  // With a preview: whether the caller may offer a bundle beside the merge
+  // (the store implements the bundle port).
+  canBundle: boolean;
 };
 
 export const performAccountLink = async <User extends { id: unknown }>(opts: {
@@ -46,23 +54,43 @@ export const performAccountLink = async <User extends { id: unknown }>(opts: {
   currentUser: User | null;
   agentUid: string;
   userAgent?: string;
+  // Row 6b: confirm a merge.
   confirmMerge?: boolean;
+  // Row 6a: confirm a bundle with this scope and expiry (epoch seconds or
+  // null). Requires a store that implements the bundle port.
+  confirmBundle?: { scope: unknown; until?: number | null };
   store: AccountLinkStore<User>;
 }): Promise<AccountLinkResult<User>> => {
-  const { identity, currentUser, agentUid, userAgent, confirmMerge = false, store } = opts;
+  const { identity, currentUser, agentUid, userAgent, confirmMerge = false, confirmBundle, store } = opts;
+  if (confirmMerge && confirmBundle) throw new TypeError('persona: confirm a merge or a bundle, not both');
+  if (confirmBundle && !supportsBundles(store)) {
+    throw new Error('persona: confirmBundle needs a store that implements the bundle port (supportsBundles)');
+  }
 
   let holder = await store.holderFor(identity.provider, identity.subject);
 
   // Conflict peek: the browser is joined as someone other than the subject's
   // current holder. Return the preview without touching data so the user can
   // still cancel; the client re-sends with confirmMerge.
-  if (currentUser && holder && currentUser.id !== holder.id && !confirmMerge) {
+  if (currentUser && holder && currentUser.id !== holder.id && !confirmMerge && !confirmBundle) {
     return {
       user: currentUser,
       agentUid: null,
       merged: false,
+      bundled: false,
       mergePreview: await store.mergePreview(currentUser, holder),
+      canBundle: supportsBundles(store),
     };
+  }
+
+  // Row 6a: bundle the two and move nothing (P-29). The holder keeps the
+  // subject and the browser keeps resolving to the acting persona.
+  if (currentUser && holder && currentUser.id !== holder.id && confirmBundle && supportsBundles<User>(store)) {
+    const other = holder;
+    return store.withinTransaction(async () => {
+      await store.putBundle(currentUser, other, confirmBundle.scope, confirmBundle.until ?? null);
+      return { user: currentUser, agentUid: null, merged: false, bundled: true, mergePreview: null, canBundle: false };
+    });
   }
 
   return store.withinTransaction(async () => {
@@ -90,7 +118,9 @@ export const performAccountLink = async <User extends { id: unknown }>(opts: {
       user: holder,
       agentUid: currentUser ? null : agentUid,
       merged,
+      bundled: false,
       mergePreview: null,
+      canBundle: false,
     };
   });
 };

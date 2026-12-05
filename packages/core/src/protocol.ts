@@ -30,3 +30,7 @@ export const INVALID_ACCOUNT_LINK_CODE = 'INVALID_ACCOUNT_LINK';
 // The binding named for revocation is absent, or belongs to another persona.
 // The two cases are deliberately indistinguishable to the caller (P-25).
 export const BINDING_NOT_FOUND_CODE = 'BINDING_NOT_FOUND';
+
+// The bundle named for withdrawal does not exist, or the acting persona is not
+// part of it. The two cases are deliberately indistinguishable (P-30).
+export const BUNDLE_NOT_FOUND_CODE = 'BUNDLE_NOT_FOUND';

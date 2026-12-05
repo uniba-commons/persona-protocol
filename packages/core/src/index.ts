@@ -10,6 +10,7 @@ export {
   ACCOUNT_LINKING_DISABLED_CODE,
   INVALID_ACCOUNT_LINK_CODE,
   BINDING_NOT_FOUND_CODE,
+  BUNDLE_NOT_FOUND_CODE,
 } from './protocol.js';
 export { getAgentId, setAgentId, generateAgentId, clearAgentId } from './agent_id.js';
 export { registerJoinDialogOpener, requestJoin, resolvePendingJoins } from './join_orchestrator.js';

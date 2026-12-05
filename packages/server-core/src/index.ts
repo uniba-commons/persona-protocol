@@ -10,6 +10,7 @@ export {
   ACCOUNT_LINKING_DISABLED_CODE,
   INVALID_ACCOUNT_LINK_CODE,
   BINDING_NOT_FOUND_CODE,
+  BUNDLE_NOT_FOUND_CODE,
 } from '@uniba-commons/persona-core';
 export { createSessionCodec, type SessionCodec, type SessionPayload } from './session.js';
 export {
@@ -25,6 +26,16 @@ export {
   type AccountLinkResult,
   type ClaimIdentity,
 } from './account_link.js';
+export {
+  isOnePerson,
+  withdrawBundle,
+  listBundles,
+  supportsBundles,
+  type BundleEntry,
+  type BundleStore,
+  type BundleWithdrawal,
+  type ScopeCovers,
+} from './bundle.js';
 export {
   performRevocation,
   supportsRevocation,
