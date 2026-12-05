@@ -8,6 +8,7 @@ require_relative 'persona/oidc/oauth2_verifier'
 require_relative 'persona/oidc/link_store'
 require_relative 'persona/account_link'
 require_relative 'persona/revocation'
+require_relative 'persona/bundle'
 
 # Persona — the app-agnostic core of the "anonymous identity you carry per
 # browser" mechanism. The protocol itself is specified in docs/spec;
@@ -52,6 +53,9 @@ module Persona
   ACCOUNT_LINKING_DISABLED_CODE = 'ACCOUNT_LINKING_DISABLED'.freeze
   INVALID_ACCOUNT_LINK_CODE = 'INVALID_ACCOUNT_LINK'.freeze
   BINDING_NOT_FOUND_CODE = 'BINDING_NOT_FOUND'.freeze
+  # The bundle named for withdrawal does not exist, or the acting persona is
+  # not part of it; indistinguishable on purpose (docs/spec P-30).
+  BUNDLE_NOT_FOUND_CODE = 'BUNDLE_NOT_FOUND'.freeze
 
   # Default guest-nickname vocabulary: adjective-noun-hex, readable and
   # collision-resistant enough for a display handle. Consumers can replace

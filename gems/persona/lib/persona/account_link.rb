@@ -37,28 +37,49 @@ module Persona
   module AccountLink
     # agent_uid is set only when the browser must persist a (new) one via
     # setAgentId — i.e. the anonymous cases. merge_preview is present only
-    # when confirmation is required, in which case NOTHING was changed.
-    Result = Struct.new(:user, :agent_uid, :merged, :merge_preview, keyword_init: true)
+    # when confirmation is required, in which case NOTHING was changed;
+    # can_bundle then says whether a bundle may be offered beside the merge
+    # (the store implements the bundle port, see Persona::Bundle). bundled is
+    # row 6a: the two personas were bundled and nothing moved.
+    Result = Struct.new(:user, :agent_uid, :merged, :bundled, :merge_preview, :can_bundle, keyword_init: true)
 
     module_function
 
+    # confirm_merge: confirms row 6b. confirm_bundle: { scope:, until_at: }
+    # confirms row 6a instead, and needs a store with the bundle port.
     def perform(identity:, current_user:, agent_uid:, user_agent: nil, confirm_merge: false,
-                store: Persona.config.account_link_store)
+                confirm_bundle: nil, store: Persona.config.account_link_store)
       raise ConfigurationError, 'Persona.config.account_link_store is not configured — ' \
                                 'provide an object implementing the AccountLink storage port' if store.nil?
+
+      raise ArgumentError, 'confirm a merge or a bundle, not both' if confirm_merge && confirm_bundle
+      Bundle.require_store!(store) if confirm_bundle
 
       holder = holder_for(identity, store: store)
 
       # Conflict peek: the browser is joined as someone other than the
       # subject's current holder. Return the preview without touching data so
       # the user can still cancel; the client re-sends with confirm_merge.
-      if current_user && holder && current_user.id != holder.id && !confirm_merge
+      conflict = current_user && holder && current_user.id != holder.id
+      if conflict && !confirm_merge && !confirm_bundle
         return Result.new(
           user: current_user,
           agent_uid: nil,
           merged: false,
+          bundled: false,
           merge_preview: store.merge_preview(source: current_user, target: holder),
+          can_bundle: Bundle.supported?(store),
         )
+      end
+
+      # Row 6a: bundle the two and move nothing (P-29). The holder keeps the
+      # subject and the browser keeps resolving to the acting persona.
+      if conflict && confirm_bundle
+        return store.within_transaction do
+          store.put_bundle!(current_user, holder, scope: confirm_bundle[:scope], until_at: confirm_bundle[:until_at])
+          Result.new(user: current_user, agent_uid: nil, merged: false, bundled: true,
+                     merge_preview: nil, can_bundle: false)
+        end
       end
 
       store.within_transaction do
@@ -86,7 +107,9 @@ module Persona
           user: holder,
           agent_uid: current_user ? nil : agent_uid,
           merged: merged,
+          bundled: false,
           merge_preview: nil,
+          can_bundle: false,
         )
       end
     end
