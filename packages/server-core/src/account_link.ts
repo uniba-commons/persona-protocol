@@ -7,7 +7,7 @@
 // host-agnostic. User objects are the host's own; the only requirement is a
 // stable `id`.
 
-import { supportsBundles } from './bundle.js';
+import { supportsBundles, type BundleEntry } from './bundle.js';
 
 export type ClaimIdentity = {
   provider: string;
@@ -47,6 +47,10 @@ export type AccountLinkResult<User> = {
   // With a preview: whether the caller may offer a bundle beside the merge
   // (the store implements the bundle port).
   canBundle: boolean;
+  // With a preview, when canBundle: the bundles each persona already holds
+  // (P-28). The acting persona's are also the ones a merge would move to the
+  // holder (P-32), so the preview must show them either way.
+  existingBundles: { acting: BundleEntry<User>[]; holder: BundleEntry<User>[] } | null;
 };
 
 export const performAccountLink = async <User extends { id: unknown }>(opts: {
@@ -80,6 +84,9 @@ export const performAccountLink = async <User extends { id: unknown }>(opts: {
       bundled: false,
       mergePreview: await store.mergePreview(currentUser, holder),
       canBundle: supportsBundles(store),
+      existingBundles: supportsBundles<User>(store)
+        ? { acting: await store.listBundles(currentUser), holder: await store.listBundles(holder) }
+        : null,
     };
   }
 
@@ -89,7 +96,15 @@ export const performAccountLink = async <User extends { id: unknown }>(opts: {
     const other = holder;
     return store.withinTransaction(async () => {
       await store.putBundle(currentUser, other, confirmBundle.scope, confirmBundle.until ?? null);
-      return { user: currentUser, agentUid: null, merged: false, bundled: true, mergePreview: null, canBundle: false };
+      return {
+        user: currentUser,
+        agentUid: null,
+        merged: false,
+        bundled: true,
+        mergePreview: null,
+        canBundle: false,
+        existingBundles: null,
+      };
     });
   }
 
@@ -121,6 +136,7 @@ export const performAccountLink = async <User extends { id: unknown }>(opts: {
       bundled: false,
       mergePreview: null,
       canBundle: false,
+      existingBundles: null,
     };
   });
 };

@@ -62,8 +62,15 @@ both outcomes: bundle (row 6a, reversible) and merge (row 6b, not reversible).
 
 - The preview changes nothing ([P-6](/spec/invariants#p-6)). A claim code
   presented for the preview is not consumed by it.
+- The preview **MUST** state the bundles each of the two personas already
+  holds, with their scopes. Whether a new scope overlaps one of them is for the
+  person to see before they choose: two bundles that apply in the same place
+  let the parties there infer a link that neither bundle declares
+  ([P-27](#p-27) does not prevent the inference, only the treatment).
 - The bundle is created only on a confirmed second request that carries the
-  browser's credential ([P-8](/spec/invariants#p-8)) and names the scope.
+  browser's credential ([P-8](/spec/invariants#p-8)) and names the scope. The
+  person chooses the scope; an implementation **SHOULD NOT** present the widest
+  scope as a default.
 - A claim code presented to confirm a bundle **MUST** be consumed by that
   confirmation ([P-7](/spec/invariants#p-7)), exactly as it would be by a merge.
 - [P-12](/spec/claims#p-12) applies: the holder is re-resolved at confirm time.
@@ -117,6 +124,11 @@ data ([P-13](/spec/claims#p-13)): a bundle between the source and a third
 persona becomes a bundle between the target and that persona, with its scope and
 expiry unchanged. A bundle between the source and the target **MUST** be
 discarded — the two are now one persona.
+
+Within a moved bundle's scope, the target's name now appears as one person with
+the third persona, which it did not before. A merge cannot be undone, so the
+row 5 preview **MUST** list the source's bundles that the merge would move
+([P-28](#p-28)'s list of the acting persona's bundles is that list).
 
 ## The moves
 

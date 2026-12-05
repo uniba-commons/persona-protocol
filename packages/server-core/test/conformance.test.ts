@@ -195,6 +195,10 @@ describe('conformance: bundles', () => {
           expect(r.mergePreview !== null, label).toBe(step.expect.merge_preview);
           expect(r.canBundle, label).toBe(step.expect.can_bundle);
           expect(snapshot() !== before, label).toBe(step.expect.changed);
+          if ('acting_bundles' in step.expect) {
+            expect(r.existingBundles!.acting.map((e) => nameOf(e.other)).sort(), label).toEqual(step.expect.acting_bundles);
+            expect(r.existingBundles!.holder.map((e) => nameOf(e.other)).sort(), label).toEqual(step.expect.holder_bundles);
+          }
         } else if (step.op === 'declare') {
           const r = await claim(step, { confirmBundle: { scope: step.scope, until: step.until } });
           if (step.expect) {

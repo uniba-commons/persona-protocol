@@ -188,6 +188,11 @@ describe 'conformance: bundles' do
           expect(!r.merge_preview.nil?).to eq(step[:expect][:merge_preview]), label
           expect(r.can_bundle).to eq(step[:expect][:can_bundle]), label
           expect(snapshot.call != before).to eq(step[:expect][:changed]), label
+          if step[:expect].key?(:acting_bundles)
+            acting = r.existing_bundles[:acting].map { |e| name_of.call(e.other) }.sort
+            holder = r.existing_bundles[:holder].map { |e| name_of.call(e.other) }.sort
+            expect([acting, holder]).to eq([step[:expect][:acting_bundles], step[:expect][:holder_bundles]]), label
+          end
         when 'declare'
           r = claim.call(step, confirm_bundle: { scope: step[:scope], until_at: step[:until] })
           if step[:expect]

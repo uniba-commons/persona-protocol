@@ -41,7 +41,12 @@ module Persona
     # can_bundle then says whether a bundle may be offered beside the merge
     # (the store implements the bundle port, see Persona::Bundle). bundled is
     # row 6a: the two personas were bundled and nothing moved.
-    Result = Struct.new(:user, :agent_uid, :merged, :bundled, :merge_preview, :can_bundle, keyword_init: true)
+    # existing_bundles (with a preview, when can_bundle) is
+    # { acting: [Bundle::Entry], holder: [Bundle::Entry] }: the bundles each
+    # persona already holds (P-28); the acting persona's are also the ones a
+    # merge would move to the holder (P-32).
+    Result = Struct.new(:user, :agent_uid, :merged, :bundled, :merge_preview, :can_bundle, :existing_bundles,
+                        keyword_init: true)
 
     module_function
 
@@ -69,6 +74,8 @@ module Persona
           bundled: false,
           merge_preview: store.merge_preview(source: current_user, target: holder),
           can_bundle: Bundle.supported?(store),
+          existing_bundles: Bundle.supported?(store) ? { acting: store.bundles_for(current_user),
+                                                          holder: store.bundles_for(holder) } : nil,
         )
       end
 

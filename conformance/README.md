@@ -47,8 +47,10 @@ Shared test vectors run against every language implementation
   runner creates each one joined, bound to agent_uid `agent-<name>` and to the
   account `example-idp` / `subject-<name>`, then runs the steps in order:
   - `preview` — the acting persona presents the holder's subject without
-    confirming; `expect` checks `merge_preview`, `can_bundle`, and `changed`
-    (whether any persona or binding changed).
+    confirming; `expect` checks `merge_preview`, `can_bundle`, `changed`
+    (whether any persona, binding or bundle changed), and, when present,
+    `acting_bundles` / `holder_bundles` (the other personas in each side's
+    existing bundles, sorted).
   - `declare` — the same, confirmed as a bundle with `scope` and `until`
     (epoch seconds, or null).
   - `merge` — the same, confirmed as a merge.

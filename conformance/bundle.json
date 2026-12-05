@@ -24,6 +24,52 @@
       ]
     },
     {
+      "id": "preview-shows-the-bundles-that-would-move-or-overlap",
+      "spec_rule": "P-28, P-32",
+      "personas": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "c",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "declare",
+          "acting": "b",
+          "holder": "d",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "preview",
+          "acting": "a",
+          "holder": "b",
+          "expect": {
+            "merge_preview": true,
+            "can_bundle": true,
+            "changed": false,
+            "acting_bundles": [
+              "c"
+            ],
+            "holder_bundles": [
+              "d"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "declared-bundle-applies-inside-its-scope",
       "spec_rule": "P-31",
       "personas": [
