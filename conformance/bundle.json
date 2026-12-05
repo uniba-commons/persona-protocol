@@ -1,0 +1,421 @@
+{
+  "spec": "docs/spec/bundles.md (P-26..P-32)",
+  "setup": "Each named persona is created joined, bound to agent_uid 'agent-<name>' and to the account (provider 'example-idp', subject 'subject-<name>').",
+  "scope": "A scope is a list of places; it covers a decision whose place is in the list.",
+  "cases": [
+    {
+      "id": "declare-offers-both-in-preview",
+      "spec_rule": "P-28",
+      "personas": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "op": "preview",
+          "acting": "a",
+          "holder": "b",
+          "expect": {
+            "merge_preview": true,
+            "can_bundle": true,
+            "changed": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "declared-bundle-applies-inside-its-scope",
+      "spec_rule": "P-31",
+      "personas": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": null,
+          "expect": {
+            "bundled": true,
+            "merged": false,
+            "result_user": "a"
+          }
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-1",
+          "now": 10,
+          "expect": true
+        },
+        {
+          "op": "resolve",
+          "a": "b",
+          "b": "a",
+          "place": "place-1",
+          "now": 10,
+          "expect": true
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-2",
+          "now": 10,
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "bundle-moves-nothing",
+      "spec_rule": "P-29",
+      "personas": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "state",
+          "expect": {
+            "personas": [
+              "a",
+              "b"
+            ],
+            "subject_holder": {
+              "b": "b",
+              "a": "a"
+            },
+            "agent_resolves": {
+              "a": "a",
+              "b": "b"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "expired-bundle-does-not-apply",
+      "spec_rule": "P-26",
+      "personas": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": 100
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-1",
+          "now": 99,
+          "expect": true
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-1",
+          "now": 100,
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "declaring-again-replaces-scope",
+      "spec_rule": "P-26",
+      "personas": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "declare",
+          "acting": "b",
+          "holder": "a",
+          "scope": [
+            "place-2"
+          ],
+          "until": null
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-1",
+          "now": 10,
+          "expect": false
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-2",
+          "now": 10,
+          "expect": true
+        },
+        {
+          "op": "list",
+          "of": "a",
+          "expect": [
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bundles-do-not-compose",
+      "spec_rule": "P-26",
+      "personas": [
+        "a",
+        "b",
+        "c"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "declare",
+          "acting": "b",
+          "holder": "c",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "c",
+          "place": "place-1",
+          "now": 10,
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "either-side-withdraws",
+      "spec_rule": "P-30",
+      "personas": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "withdraw",
+          "by": "b",
+          "bundle_of": [
+            "a",
+            "b"
+          ],
+          "expect": {
+            "withdrawn": true,
+            "code": null
+          }
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-1",
+          "now": 10,
+          "expect": false
+        },
+        {
+          "op": "list",
+          "of": "a",
+          "expect": []
+        }
+      ]
+    },
+    {
+      "id": "a-stranger-cannot-withdraw",
+      "spec_rule": "P-30",
+      "personas": [
+        "a",
+        "b",
+        "c"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "withdraw",
+          "by": "c",
+          "bundle_of": [
+            "a",
+            "b"
+          ],
+          "expect": {
+            "withdrawn": false,
+            "code": "BUNDLE_NOT_FOUND"
+          }
+        },
+        {
+          "op": "resolve",
+          "a": "a",
+          "b": "b",
+          "place": "place-1",
+          "now": 10,
+          "expect": true
+        }
+      ]
+    },
+    {
+      "id": "withdrawing-a-missing-bundle",
+      "spec_rule": "P-30",
+      "personas": [
+        "a"
+      ],
+      "steps": [
+        {
+          "op": "withdraw",
+          "by": "a",
+          "bundle_id": "no-such-bundle",
+          "expect": {
+            "withdrawn": false,
+            "code": "BUNDLE_NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge-moves-the-source-bundles",
+      "spec_rule": "P-32",
+      "personas": [
+        "a",
+        "b",
+        "c"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "c",
+          "scope": [
+            "place-1"
+          ],
+          "until": 200
+        },
+        {
+          "op": "merge",
+          "acting": "a",
+          "holder": "b"
+        },
+        {
+          "op": "resolve",
+          "a": "b",
+          "b": "c",
+          "place": "place-1",
+          "now": 10,
+          "expect": true
+        },
+        {
+          "op": "resolve",
+          "a": "b",
+          "b": "c",
+          "place": "place-1",
+          "now": 200,
+          "expect": false
+        },
+        {
+          "op": "list",
+          "of": "c",
+          "expect": [
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "merge-discards-a-bundle-between-the-two",
+      "spec_rule": "P-32",
+      "personas": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "op": "declare",
+          "acting": "a",
+          "holder": "b",
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        },
+        {
+          "op": "merge",
+          "acting": "a",
+          "holder": "b"
+        },
+        {
+          "op": "list",
+          "of": "b",
+          "expect": []
+        },
+        {
+          "op": "state",
+          "expect": {
+            "personas": [
+              "b"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

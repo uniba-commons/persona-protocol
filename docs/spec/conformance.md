@@ -19,6 +19,11 @@ repository.
    through a provider's identity endpoint: recorded token and identity-endpoint answers,
    and the identity each must yield (or none), including which attributes are
    kept.
+5. **Bundles** — [P-26](/spec/bundles#p-26)…[P-32](/spec/bundles#p-32): declaring
+   through the claim table, resolving at decision time against a scope and an
+   expiry, withdrawal by either side, no composition, and what a merge does to
+   bundles. Scope contents are the application's; the vectors use a toy scope
+   (a list of places) to exercise the rules.
 
 ## Running them
 
