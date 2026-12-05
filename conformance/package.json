@@ -13,6 +13,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./wire-names.json": "./wire-names.json",
+    "./bundle.json": "./bundle.json",
     "./session-cookie.json": "./session-cookie.json",
     "./claim-code.json": "./claim-code.json",
     "./claim-decision.json": "./claim-decision.json",

@@ -26,21 +26,21 @@ so a claim in a test maps to a line in the spec.
 
 | Prefix | Scope | Where |
 | --- | --- | --- |
-| `P-*` | Hold in every transport profile | [Core invariants](/spec/invariants), [Join](/spec/join), [Claims](/spec/claims), [Account linking](/spec/account-linking), [agent_uid](/spec/agent-uid) |
+| `P-*` | Hold in every transport profile | [Core invariants](/spec/invariants), [Join](/spec/join), [Claims](/spec/claims), [Account linking](/spec/account-linking), [Bundles](/spec/bundles), [agent_uid](/spec/agent-uid) |
 | `H-*` | Header transport profile | [Header profile](/spec/header-profile) |
 | `C-*` | Cookie transport profile | [Cookie profile](/spec/cookie-profile) |
 
 ## How to read it
 
-1. **[Concepts](/spec/concepts)** — the six words the rest of the spec is built
+1. **[Concepts](/spec/concepts)** — the words the rest of the spec is built
    from.
 2. **[Core invariants](/spec/invariants)** — the eight rules (`P-1`…`P-8`) that
    are true regardless of transport, and how to pick a profile.
 3. **[Header profile](/spec/header-profile)** / **[Cookie profile](/spec/cookie-profile)**
    — the two ways to carry the credential.
-4. **[Join](/spec/join)**, **[Claims](/spec/claims)**, **[Account linking](/spec/account-linking)**
-   — the three flows: acquiring a persona, taking one over, and grafting a
-   verified identity.
+4. **[Join](/spec/join)**, **[Claims](/spec/claims)**, **[Account linking](/spec/account-linking)**,
+   **[Bundles](/spec/bundles)** — the four flows: acquiring a persona, taking one
+   over, grafting a verified identity, and declaring two personas one person.
 5. **[agent_uid format](/spec/agent-uid)**, **[Security](/spec/security)**,
    **[Conformance](/spec/conformance)** — the fine print.
 

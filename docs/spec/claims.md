@@ -8,7 +8,7 @@ event**:
 > pair — designates a **holder**, and the acting browser either adopts that
 > holder or binds the subject to itself.
 
-Everything that operation can do fits in six rows.
+Everything that operation can do fits in six rows; the sixth has two forms.
 
 ## The decision table
 
@@ -18,17 +18,19 @@ Everything that operation can do fits in six rows.
 | **2** | anonymous | exists | adopt the holder; add this browser's binding *(restore)* | same as above |
 | **3** | joined, is the holder | self | idempotent no-op | unchanged |
 | **4** | joined | none | bind subject to the acting persona *(link)* | unchanged |
-| **5** | joined, ≠ holder, no confirm | exists | **return a merge preview; change nothing** ([P-6](/spec/invariants#p-6)) | unchanged |
-| **6** | joined, ≠ holder, confirmed | exists | merge the acting persona into the holder; retire the source | browser now resolves to the holder |
+| **5** | joined, ≠ holder, no confirm | exists | **return a preview; change nothing** ([P-6](/spec/invariants#p-6)). Where bundles are supported, it offers both 6a and 6b ([P-28](/spec/bundles#p-28)) | unchanged |
+| **6a** | joined, ≠ holder, confirmed as a bundle | exists | bundle the acting persona with the holder; move nothing ([P-29](/spec/bundles#p-29)) | unchanged |
+| **6b** | joined, ≠ holder, confirmed as a merge | exists | merge the acting persona into the holder; retire the source | browser now resolves to the holder |
 
 Rows 5 and 6 are the whole reason [P-6](/spec/invariants#p-6) exists: a conflict
 never resolves in one step.
 
 ### P-12 — Re-resolve the holder at confirm {#p-12}
 
-Between preview (row 5) and confirm (row 6) the holder can change. Implementations
-**SHOULD** re-resolve the holder at confirm time and fall back to a fresh preview
-if it differs. The merge itself **MUST** run inside a transaction.
+Between preview (row 5) and confirm (row 6a or 6b) the holder can change.
+Implementations **SHOULD** re-resolve the holder at confirm time and fall back to
+a fresh preview if it differs. The merge or bundle itself **MUST** run inside a
+transaction.
 
 ### P-13 — Merge direction and scope {#p-13}
 

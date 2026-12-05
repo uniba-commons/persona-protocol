@@ -105,7 +105,7 @@
     },
     {
       "id": "6-confirmed-merge-folds-into-holder",
-      "spec_row": 6,
+      "spec_row": "6b",
       "given": {
         "browser": "joined",
         "agent_uid": "agent-y",
@@ -123,6 +123,35 @@
         "echoed_agent_uid": null,
         "current_retired": true,
         "browser_binding_moved_to_holder": true
+      }
+    },
+    {
+      "id": "6a-confirmed-bundle-keeps-both",
+      "spec_row": "6a",
+      "given": {
+        "browser": "joined",
+        "agent_uid": "agent-y",
+        "holder": {
+          "agent_uid": "agent-x"
+        },
+        "confirm_bundle": {
+          "scope": [
+            "place-1"
+          ],
+          "until": null
+        }
+      },
+      "expect": {
+        "personas_delta": 0,
+        "result_user": "current",
+        "subject_holder": "holder",
+        "agent_bindings_delta": 0,
+        "account_bindings_delta": 0,
+        "merged": false,
+        "bundled": true,
+        "merge_preview": false,
+        "echoed_agent_uid": null,
+        "current_retired": false
       }
     },
     {

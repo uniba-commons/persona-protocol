@@ -18,6 +18,7 @@ describe 'conformance: wire names' do
     expect(Persona::ACCOUNT_LINKING_DISABLED_CODE).to eq fixture[:account_linking_disabled_code]
     expect(Persona::INVALID_ACCOUNT_LINK_CODE).to eq fixture[:invalid_account_link_code]
     expect(Persona::BINDING_NOT_FOUND_CODE).to eq fixture[:binding_not_found_code]
+    expect(Persona::BUNDLE_NOT_FOUND_CODE).to eq fixture[:bundle_not_found_code]
   end
 end
 
@@ -92,6 +93,8 @@ describe 'conformance: claim decision table' do
         current_user: current_user,
         agent_uid: given[:agent_uid],
         confirm_merge: given[:confirm_merge],
+        confirm_bundle: given[:confirm_bundle] && { scope: given[:confirm_bundle][:scope],
+                                                    until_at: given[:confirm_bundle][:until] },
         store: store,
       )
 
@@ -131,6 +134,7 @@ describe 'conformance: claim decision table' do
           .to eq(expected[:account_bindings_delta]), "#{ctx}: account_bindings_delta"
       end
       expect(result.merged).to eq(expected[:merged]), "#{ctx}: merged" if expected.key?(:merged)
+      expect(result.bundled).to eq(expected[:bundled]), "#{ctx}: bundled" if expected.key?(:bundled)
       if expected.key?(:merge_preview)
         expect(!result.merge_preview.nil?).to eq(expected[:merge_preview]), "#{ctx}: merge_preview"
       end
@@ -143,6 +147,90 @@ describe 'conformance: claim decision table' do
       if expected[:browser_binding_moved_to_holder]
         expect(store.user_for_agent(given[:agent_uid]).id).to eq(holder.id),
           "#{ctx}: browser_binding_moved_to_holder"
+      end
+    end
+  end
+end
+
+describe 'conformance: bundles' do
+  fixture = conformance_fixture('bundle.json')
+  provider = 'example-idp'
+  # The vectors' toy scope: a list of places.
+  covers = ->(scope, context) { scope.is_a?(Array) && scope.include?(context[:place]) }
+
+  fixture[:cases].each do |kase|
+    it kase[:id] do
+      store = FakeAccountLinkStore.new
+      by_name = {}
+      kase[:personas].each do |name|
+        user = store.create_guest!(agent_uid: "agent-#{name}")
+        store.add_account_binding!(user, provider: provider, subject: "subject-#{name}")
+        by_name[name] = user
+      end
+      name_of = ->(u) { by_name.find { |_, v| v.id == u&.id }&.first }
+      snapshot = -> { Marshal.dump([store.users, store.agent_bindings, store.account_bindings, store.bundles]) }
+      claim = lambda do |step, **extra|
+        Persona::AccountLink.perform(
+          identity: Persona::Oidc::Identity.new(provider: provider, subject: "subject-#{step[:holder]}"),
+          current_user: by_name[step[:acting]],
+          agent_uid: "agent-#{step[:acting]}",
+          store: store,
+          **extra,
+        )
+      end
+
+      kase[:steps].each do |step|
+        label = "#{kase[:id]}: #{step[:op]}"
+        case step[:op]
+        when 'preview'
+          before = snapshot.call
+          r = claim.call(step)
+          expect(!r.merge_preview.nil?).to eq(step[:expect][:merge_preview]), label
+          expect(r.can_bundle).to eq(step[:expect][:can_bundle]), label
+          expect(snapshot.call != before).to eq(step[:expect][:changed]), label
+          if step[:expect].key?(:acting_bundles)
+            acting = r.existing_bundles[:acting].map { |e| name_of.call(e.other) }.sort
+            holder = r.existing_bundles[:holder].map { |e| name_of.call(e.other) }.sort
+            expect([acting, holder]).to eq([step[:expect][:acting_bundles], step[:expect][:holder_bundles]]), label
+          end
+        when 'declare'
+          r = claim.call(step, confirm_bundle: { scope: step[:scope], until_at: step[:until] })
+          if step[:expect]
+            expect(r.bundled).to eq(step[:expect][:bundled]), label
+            expect(r.merged).to eq(step[:expect][:merged]), label
+            expect(name_of.call(r.user)).to eq(step[:expect][:result_user]), label
+          end
+        when 'merge'
+          expect(claim.call(step, confirm_merge: true).merged).to be(true), label
+        when 'resolve'
+          one = Persona::Bundle.one_person?(a: by_name[step[:a]], b: by_name[step[:b]],
+                                            context: { place: step[:place] }, covers: covers,
+                                            now: step[:now], store: store)
+          expect(one).to eq(step[:expect]), "#{label} #{step[:a]}~#{step[:b]} @#{step[:place]} t=#{step[:now]}"
+        when 'withdraw'
+          id = step[:bundle_id]
+          if step[:bundle_of]
+            x, y = step[:bundle_of]
+            id = Persona::Bundle.list(current_user: by_name[x], store: store)
+                                .find { |e| e.other.id == by_name[y].id }.id
+          end
+          r = Persona::Bundle.withdraw(current_user: by_name[step[:by]], id: id, store: store)
+          expect([r.withdrawn, r.code]).to eq([step[:expect][:withdrawn], step[:expect][:code]]), label
+        when 'list'
+          others = Persona::Bundle.list(current_user: by_name[step[:of]], store: store).map { |e| name_of.call(e.other) }
+          expect(others.sort).to eq(step[:expect]), label
+        when 'state'
+          e = step[:expect]
+          expect(store.users.map { |u| name_of.call(u) }.sort).to eq(e[:personas]), label if e[:personas]
+          (e[:subject_holder] || {}).each do |n, h|
+            expect(name_of.call(store.holder_for(provider: provider, subject: "subject-#{n}"))).to eq(h), label
+          end
+          (e[:agent_resolves] || {}).each do |n, pn|
+            expect(name_of.call(store.user_for_agent("agent-#{n}"))).to eq(pn), label
+          end
+        else
+          raise "unknown step #{step[:op]}"
+        end
       end
     end
   end

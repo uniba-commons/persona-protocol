@@ -14,7 +14,8 @@ Shared test vectors run against every language implementation
 
 - `wire-names.json` — the fixed wire names and protocol-state codes
   (`NOT_JOINED`, plus the link flow's `ACCOUNT_LINKING_DISABLED`,
-  `INVALID_ACCOUNT_LINK` and `BINDING_NOT_FOUND` — docs/spec P-25). Runners
+  `INVALID_ACCOUNT_LINK` and `BINDING_NOT_FOUND` — docs/spec P-25, and
+  `BUNDLE_NOT_FOUND` — P-30). Runners
   assert their language's exported constants equal these values.
 - `claim-decision.json` — the §6 claim decision table. Each case sets up a
   browser state and a holder state against an in-memory storage port, runs
@@ -34,11 +35,35 @@ Shared test vectors run against every language implementation
   - `result_has_agent_binding` — the result user is bound to
     `given.agent_uid`
   - `account_bindings_delta` / `agent_bindings_delta` — binding-count change
-  - `merged` / `merge_preview` — result flags
+  - `merged` / `merge_preview` / `bundled` — result flags
+
+  `given.confirm_bundle` (`{scope, until}`) confirms row 6a instead of a merge;
+  `given.confirm_merge` confirms row 6b.
   - `echoed_agent_uid` — the credential-echo exception (string or null)
   - `current_retired` — the acting persona no longer exists
   - `browser_binding_moved_to_holder` — `given.agent_uid` now resolves to
     the holder
+- `bundle.json` — bundles (P-26..P-32). Each case names its personas; the
+  runner creates each one joined, bound to agent_uid `agent-<name>` and to the
+  account `example-idp` / `subject-<name>`, then runs the steps in order:
+  - `preview` — the acting persona presents the holder's subject without
+    confirming; `expect` checks `merge_preview`, `can_bundle`, `changed`
+    (whether any persona, binding or bundle changed), and, when present,
+    `acting_bundles` / `holder_bundles` (the other personas in each side's
+    existing bundles, sorted).
+  - `declare` — the same, confirmed as a bundle with `scope` and `until`
+    (epoch seconds, or null).
+  - `merge` — the same, confirmed as a merge.
+  - `resolve` — whether `a` and `b` are one person for a decision at `place`
+    and time `now`; `expect` is a boolean.
+  - `withdraw` — persona `by` withdraws the bundle between `bundle_of` (or the
+    id `bundle_id`); `expect` checks `withdrawn` and `code`.
+  - `list` — the other personas in `of`'s bundles, as a sorted list of names.
+  - `state` — `personas` (sorted names that still exist), `subject_holder`
+    (name → holder name), `agent_resolves` (name → persona name).
+
+  The vectors' scope is a toy: a list of places, covering a decision whose
+  place is in the list. Real scopes are the application's.
 - `claim-code.json` — normalization, display formatting, and digest vectors
   for single-use claim codes (P-7).
 - `session-cookie.json` — cookie-profile session verification vectors (C-1):
@@ -79,6 +104,8 @@ consumer needs `wire-names.json` and nothing else.
   restore or move a persona across browsers (P-7).
 - `claim-decision.json` binds implementations that graft a persona onto a
   verified account — the §6 account-link decision table.
+- `bundle.json` binds implementations that support bundles (P-26). Without
+  them, the 6a case of `claim-decision.json` does not apply either.
 - `identity-endpoint.json` binds implementations that ship the named provider
   presets. Its cases are keyed by preset, so an implementation of the verifier
   without those presets takes the rules (stable id, failure handling, what is

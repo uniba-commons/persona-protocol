@@ -7,13 +7,15 @@ class FakeAccountLinkStore
   FakeUser = Struct.new(:id, keyword_init: true)
   MergePreview = Struct.new(:source_id, :target_id, keyword_init: true)
 
-  attr_reader :users, :account_bindings, :agent_bindings
+  attr_reader :users, :account_bindings, :agent_bindings, :bundles
 
   def initialize
     @next_id = 0
     @users = []
     @account_bindings = [] # { user_id:, provider:, subject: }
     @agent_bindings = []   # { user_id:, agent_uid:, user_agent: }
+    @bundles = []          # { id:, a:, b:, scope:, until_at: }
+    @next_bundle = 0
   end
 
   def holder_for(provider:, subject:)
@@ -89,10 +91,51 @@ class FakeAccountLinkStore
   def merge!(source:, target:)
     @agent_bindings.each { |b| b[:user_id] = target.id if b[:user_id] == source.id }
     @account_bindings.each { |b| b[:user_id] = target.id if b[:user_id] == source.id }
+    # P-32: the source's bundles move to the target; one between the two is
+    # discarded.
+    @bundles.reject! { |x| pair?(x, source.id, target.id) }
+    @bundles.each do |x|
+      x[:a] = target.id if x[:a] == source.id
+      x[:b] = target.id if x[:b] == source.id
+    end
     @users.delete_if { |u| u.id == source.id }
   end
 
+  # --- optional bundle port (docs/spec P-26..P-32) ---
+
+  def put_bundle!(a, b, scope:, until_at:)
+    existing = @bundles.find { |x| pair?(x, a.id, b.id) }
+    if existing
+      existing[:scope] = scope
+      existing[:until_at] = until_at
+    else
+      @bundles << { id: "bundle-#{@next_bundle += 1}", a: a.id, b: b.id, scope: scope, until_at: until_at }
+    end
+  end
+
+  def bundle_between(a, b)
+    x = @bundles.find { |y| pair?(y, a.id, b.id) }
+    x && { scope: x[:scope], until_at: x[:until_at] }
+  end
+
+  def bundles_for(user)
+    @bundles.select { |x| x[:a] == user.id || x[:b] == user.id }.map do |x|
+      Persona::Bundle::Entry.new(id: x[:id], other: user(x[:a] == user.id ? x[:b] : x[:a]),
+                                 scope: x[:scope], until_at: x[:until_at])
+    end
+  end
+
+  def remove_bundle!(user, id:)
+    before = @bundles.length
+    @bundles.reject! { |x| x[:id] == id && (x[:a] == user.id || x[:b] == user.id) }
+    @bundles.length < before
+  end
+
   # Spec helpers (not part of the port).
+
+  def pair?(x, a, b)
+    (x[:a] == a && x[:b] == b) || (x[:a] == b && x[:b] == a)
+  end
 
   def user(id)
     @users.find { |u| u.id == id }

@@ -1,6 +1,6 @@
 # Concepts and terminology
 
-persona-protocol has a small vocabulary. Six words carry the entire model.
+persona-protocol has a small vocabulary. A handful of words carry the entire model.
 
 ## Persona
 
@@ -52,3 +52,9 @@ The opt-in moment an anonymous browser acquires a persona (see
 ## Holder
 
 The persona currently bound to a given subject or claim code.
+
+## Bundle
+
+A person's declaration that two of their personas may be treated as one person,
+within a scope and until they withdraw it. A bundle moves nothing; a merge moves
+everything and cannot be undone (see [Bundles](/spec/bundles)).

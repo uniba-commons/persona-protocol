@@ -1,5 +1,6 @@
 import type { AccountLinkStore } from '../src/account_link.js';
 import type { AccountBindingRef, RevocationStore } from '../src/revocation.js';
+import type { BundleEntry, BundleStore } from '../src/bundle.js';
 
 // In-memory implementation of the AccountLink storage port, mirroring the
 // Ruby spec fake so both languages run the same conformance vectors.
@@ -8,8 +9,11 @@ export type FakeUser = { id: number };
 
 type AgentBinding = { userId: number; agentUid: string; userAgent?: string };
 type AccountBinding = { userId: number; provider: string; subject: string };
+type Bundle = { id: string; a: number; b: number; scope: unknown; until: number | null };
 
-export class FakeAccountLinkStore implements AccountLinkStore<FakeUser>, RevocationStore<FakeUser> {
+export class FakeAccountLinkStore
+  implements AccountLinkStore<FakeUser>, RevocationStore<FakeUser>, BundleStore<FakeUser>
+{
   users: FakeUser[] = [];
   agentBindings: AgentBinding[] = [];
   accountBindings: AccountBinding[] = [];
@@ -86,7 +90,51 @@ export class FakeAccountLinkStore implements AccountLinkStore<FakeUser>, Revocat
   async merge(source: FakeUser, target: FakeUser): Promise<void> {
     for (const b of this.agentBindings) if (b.userId === source.id) b.userId = target.id;
     for (const b of this.accountBindings) if (b.userId === source.id) b.userId = target.id;
+    // P-32: the source's bundles move to the target; one between the two is
+    // discarded.
+    this.bundles = this.bundles.filter((x) => !this.pairIs(x, source.id, target.id));
+    for (const x of this.bundles) {
+      if (x.a === source.id) x.a = target.id;
+      if (x.b === source.id) x.b = target.id;
+    }
     this.users = this.users.filter((u) => u.id !== source.id);
+  }
+
+  // --- optional bundle port (P-26..P-32) ---
+
+  bundles: Bundle[] = [];
+  private nextBundle = 0;
+
+  private pairIs(x: Bundle, a: number, b: number): boolean {
+    return (x.a === a && x.b === b) || (x.a === b && x.b === a);
+  }
+
+  async putBundle(a: FakeUser, b: FakeUser, scope: unknown, until: number | null): Promise<void> {
+    const existing = this.bundles.find((x) => this.pairIs(x, a.id, b.id));
+    if (existing) {
+      existing.scope = scope;
+      existing.until = until;
+      return;
+    }
+    this.bundles.push({ id: `bundle-${++this.nextBundle}`, a: a.id, b: b.id, scope, until });
+  }
+
+  async bundleBetween(a: FakeUser, b: FakeUser): Promise<{ scope: unknown; until: number | null } | null> {
+    const x = this.bundles.find((y) => this.pairIs(y, a.id, b.id));
+    return x ? { scope: x.scope, until: x.until } : null;
+  }
+
+  async listBundles(user: FakeUser): Promise<BundleEntry<FakeUser>[]> {
+    return this.bundles
+      .filter((x) => x.a === user.id || x.b === user.id)
+      .map((x) => ({ id: x.id, other: this.user(x.a === user.id ? x.b : x.a)!, scope: x.scope, until: x.until }));
+  }
+
+  async removeBundle(user: FakeUser, id: string): Promise<boolean> {
+    const i = this.bundles.findIndex((x) => x.id === id && (x.a === user.id || x.b === user.id));
+    if (i === -1) return false;
+    this.bundles.splice(i, 1);
+    return true;
   }
 
   // Helpers for assertions (not part of the port).
